@@ -1,13 +1,9 @@
 # Changelog
 
-## 1.2.1 — 2026-12-26
-
-- **CopperWire** is now called **Auction Sage**, and prices work with it under the new name. In the settings, choose **Auction Sage** under **Auction prices from**, or leave it on Automatic.
-
 ## 1.2.0 — 2026-12-26
 
 ### Auction prices
-- **CopperWire** works as a price source: choose it under **Auction prices from** in the settings. Automatic uses it first when it's installed, then Auctionator, then TradeSkillMaster.
+- **Auction Sage** works as a price source: choose it under **Auction prices from** in the settings. Automatic uses it first when it's installed, then Auctionator, then TradeSkillMaster.
 
 ## 1.1.0 — 2026-12-13
 
