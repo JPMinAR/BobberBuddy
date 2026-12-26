@@ -18,7 +18,7 @@ Built for **WoW Forever**, and it also works on Retail.
 
 ## Auction prices
 
-Session value and gold per hour use auction prices from **Auctionator** or **TradeSkillMaster** when you have one. If you don't, click **Scan prices** at the auction house and Bobber Buddy reads them itself. The auction house's cut is taken off, and vendor prices are used when they're higher.
+Session value and gold per hour use auction prices from **Auction Sage**, **Auctionator** or **TradeSkillMaster** when you have one. If you don't, click **Scan prices** at the auction house and Bobber Buddy reads them itself. The auction house's cut is taken off, and vendor prices are used when they're higher.
 
 ---
 

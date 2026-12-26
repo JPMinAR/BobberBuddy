@@ -1,6 +1,6 @@
 --[[
     BobberBuddy - Prices
-    What your catches sell for. Auction prices come from CopperWire, Auctionator, TradeSkillMaster or our own
+    What your catches sell for. Auction prices come from Auction Sage, Auctionator, TradeSkillMaster or our own
     scans (Libs/LibAHPrices, which shares one scan with other addons that include it).
 ]]
 
@@ -18,9 +18,9 @@ end
 -- Automatic uses the first one installed, so our own scanner comes last
 BB.PRICE_SOURCES = {
     {
-        key = "copperwire", label = "CopperWire",
-        installed = function() return CopperWireAPI ~= nil and type(CopperWireAPI.GetPrice) == "function" end,
-        price = function(itemID) return CopperWireAPI.GetPrice(itemID) end,
+        key = "auctionsage", label = "Auction Sage",
+        installed = function() return AuctionSageAPI ~= nil and type(AuctionSageAPI.GetPrice) == "function" end,
+        price = function(itemID) return AuctionSageAPI.GetPrice(itemID) end,
     },
     {
         key = "auctionator", label = "Auctionator",
