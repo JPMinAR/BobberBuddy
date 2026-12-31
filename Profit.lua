@@ -60,9 +60,6 @@ local function ProfessionNames()
     return {
         cooking = C.GetSpellName(2550) or "Cooking",
         alchemy = C.GetSpellName(2259) or "Alchemy",
-        tailoring = C.GetSpellName(3908) or "Tailoring",           -- Fire Oil in many cloth recipes
-        leatherworking = C.GetSpellName(2108) or "Leatherworking", -- Stonescale and Deviate items
-        blacksmithing = C.GetSpellName(2018) or "Blacksmithing",    -- pearls
     }
 end
 
@@ -519,7 +516,20 @@ local PEARLS = {
     [7971] = true,  -- Black Pearl
     [13926] = true, -- Golden Pearl
 }
-local PEARL_LEARN_ROWS = 2 -- pearls are in dozens of recipes: only the best ones to learn
+
+-- Tailoring, Leatherworking and Blacksmithing recipes aren't worked out: their materials are just
+-- mailed to whoever can use them. (No fish is used by these directly, only pearls.)
+local MAT_PROFESSIONS = {
+    tailoring = { spell = 3908, name = "Tailoring" },
+    leatherworking = { spell = 2108, name = "Leatherworking" },
+    blacksmithing = { spell = 2018, name = "Blacksmithing" },
+}
+local MAT_USERS = {
+    [5498] = { "tailoring", "leatherworking", "blacksmithing" },
+    [5500] = { "tailoring", "leatherworking", "blacksmithing" },
+    [7971] = { "tailoring", "leatherworking", "blacksmithing" },
+    [13926] = { "tailoring", "blacksmithing" },
+}
 
 -- What's in your bags that's a pearl, a fish, or that any of your characters has fished up (however you
 -- came by it: caught this session or long ago, mailed by an alt or bought)
@@ -669,6 +679,58 @@ local function BankForOven(self, row, known)
     return plan
 end
 
+-- Who to give a material to. If the character you're playing has one of its trades, keep it;
+-- otherwise the highest level alt with one. Sets row.note, and row.mailName when it should be mailed.
+local function AdviseMat(row)
+    row.mat = true
+    local me = BB.MyCharName()
+    local characters = DataStore:GetCharacters()
+    local mine, alts = {}, {}
+    for _, kind in ipairs(MAT_USERS[row.itemID]) do
+        local prof = MAT_PROFESSIONS[kind]
+        local profName = C.GetSpellName(prof.spell) or prof.name
+        local best
+        for charName, charKey in pairs(characters) do
+            local hasIt, skill = ProfessionSkill(charKey, profName)
+            if hasIt then
+                local char = { name = charName, profName = profName, skill = skill, level = CharacterLevel(charKey) }
+                if charName == me then
+                    mine[#mine + 1] = profName
+                elseif not best or Outranks(char, best) then
+                    best = char
+                end
+            end
+        end
+        if best then alts[#alts + 1] = best end
+    end
+    table.sort(alts, Outranks)
+    if #mine > 0 then
+        row.note = "Keep for your " .. table.concat(mine, " or ") .. ", or sell it now"
+    elseif #alts > 0 then
+        row.mailName = alts[1].name
+        local who = {}
+        for _, char in ipairs(alts) do
+            who[#who + 1] = char.name .. " (" .. char.profName .. (char.level and (", level " .. char.level) or "") .. ")"
+        end
+        row.note = "For " .. table.concat(who, " or ") .. ", or sell it now"
+    else
+        row.note = "Sell it now: none of your characters has a trade that uses it"
+    end
+end
+
+-- Which tab of the Profit page a row belongs on: what it says to do, or else what the item is for
+local function GroupOf(row)
+    local kind
+    if row.best and (row.learn or row.verdict == "cook") then
+        kind = row.best.char.profession
+    elseif row.bank then
+        kind = "cooking"
+    elseif row.usedBy then
+        kind = row.usedBy.cooking and "cooking" or row.usedBy.alchemy and "alchemy"
+    end
+    return (kind == "cooking" or kind == "alchemy") and kind or "other"
+end
+
 -- Returns a list of rows, best first:
 -- { itemID, count, rawEach, rawSource, best = option or nil, gain, verdict, note }
 -- Which recipes use each item (any item, so an oil's recipes are found too). Unlearned recipes are
@@ -783,8 +845,9 @@ function BB:GetProfitAdvice()
         if ctx.uses[itemID] then
             local rawEach, rawSource, rawProvider = self:GetSellPrice(itemID)
             local row = { itemID = itemID, count = count, rawEach = rawEach, rawSource = rawSource,
-                rawProvider = rawProvider }
+                rawProvider = rawProvider, usedBy = {} }
             for _, use in ipairs(ctx.uses[itemID]) do
+                row.usedBy[use.char.profession] = true
                 local option = EvaluateRecipe(self, ctx, use.details, use.char, itemID, 0, { [itemID] = true })
                 if option and option.missingPrice then
                     row.note = row.note or ("No price for " .. option.missingPrice .. " yet: visit a vendor " ..
@@ -806,6 +869,7 @@ function BB:GetProfitAdvice()
             local rawEach, rawSource, rawProvider = self:GetSellPrice(itemID)
             rows[#rows + 1] = { itemID = itemID, count = count, rawEach = rawEach, rawSource = rawSource,
                 rawProvider = rawProvider, note = "Sell as is: none of your characters knows a recipe for it" }
+            if MAT_USERS[itemID] then AdviseMat(rows[#rows]) end
         end
     end
 
@@ -866,12 +930,8 @@ function BB:GetProfitAdvice()
     table.sort(rows, function(a, b) return (a.gain or -1e12) > (b.gain or -1e12) end)
 
     -- Then recipes you're missing out on
-    local pearlRows = {}
-    for _, row in ipairs(FindMissedRecipes(self, known, unlearned, fishCounts, rows)) do
-        local seen = PEARLS[row.itemID] and (pearlRows[row.itemID] or 0)
-        if seen then pearlRows[row.itemID] = seen + 1 end
-        if not seen or seen < PEARL_LEARN_ROWS then rows[#rows + 1] = row end
-    end
+    for _, row in ipairs(FindMissedRecipes(self, known, unlearned, fishCounts, rows)) do rows[#rows + 1] = row end
+    for _, row in ipairs(rows) do row.group = GroupOf(row) end
     return rows
 end
 

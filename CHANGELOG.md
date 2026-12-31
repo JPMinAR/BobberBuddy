@@ -20,7 +20,8 @@
 - A loot window that closed without the game saying so no longer stops auto-open for the rest of the session.
 
 ### Profit tab
-- **Pearls** in your bags get advice too, and **Blacksmithing** recipes are now checked. Only the two best recipes to learn are suggested for each pearl.
+- The tab is split into **Cooking**, **Alchemy** and **Other** lists.
+- **Pearls** in your bags show which alt to mail them to (the highest level Tailor, Leatherworker or Blacksmith, unless you are one) and what they would sell for now.
 - Each row shows how what you'd sell actually sells (TradeSkillMaster's region sales), when TSM is installed. It doesn't change the ranking.
 - **Bank for Iron Oven** is a third choice for fish with an oven dish, beside selling and cooking now: how many it takes to pay for an oven, how many your characters already hold, and what a full oven would earn.
 - **Cut button**: when the tab says to cut a fish, a button beside the window uses the Chef's Knife on it, one click per fish. If the knife isn't in your bags it says so.

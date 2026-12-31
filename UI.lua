@@ -736,6 +736,13 @@ local function CreateScanWarning(parent)
     return b
 end
 
+-- The Profit tab's three lists
+local PROFIT_GROUPS = {
+    { key = "cooking", title = "Cooking" },
+    { key = "alchemy", title = "Alchemy" },
+    { key = "other", title = "Other" },
+}
+
 function BB:CreateProfitPage(frame)
     local ui = self.ui
     local innerWidth = WIDTH - BB.Window.LEFT - BB.Window.RIGHT -- until the window is laid out
@@ -756,7 +763,27 @@ function BB:CreateProfitPage(frame)
     ui.profitScanWarn:SetPoint("TOPRIGHT", 0, -2)
 
     local scroll = CreateFrame("ScrollFrame", nil, page)
-    scroll:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)
+
+    ui.profitGroups = {}
+    for i, group in ipairs(PROFIT_GROUPS) do
+        local button = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+        button:SetSize((innerWidth - 8) / 3, 20)
+        if i == 1 then
+            button:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -6)
+        else
+            button:SetPoint("LEFT", ui.profitGroups[i - 1], "RIGHT", 4, 0)
+        end
+        button.key, button.title = group.key, group.title
+        button:SetText(group.title)
+        button:SetScript("OnClick", function()
+            BB.db.profitGroup = group.key
+            scroll:SetVerticalScroll(0)
+            BB:UpdateProfitPage()
+        end)
+        ui.profitGroups[i] = button
+    end
+
+    scroll:SetPoint("TOPLEFT", ui.profitGroups[1], "BOTTOMLEFT", 0, -6)
     scroll:SetPoint("BOTTOMRIGHT")
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(innerWidth, ROW_HEIGHT)
@@ -800,7 +827,7 @@ function BB:UpdateProfitPage()
     if not self:HasDataStore() then
         ui.profitStatus:SetText("")
         ui.profitEmpty:SetText("This tab needs Altoholic (its DataStore modules) to know which recipes " ..
-            "you and your alts have. Open each character's Cooking, Alchemy, Tailoring and Leatherworking windows once so Altoholic records them.")
+            "you and your alts have. Open each character's Cooking and Alchemy windows once so Altoholic records them.")
         ui.profitEmpty:Show()
         ui.profitScanWarn:Hide()
         return
@@ -813,7 +840,19 @@ function BB:UpdateProfitPage()
     ui.profitScanWarn.names, ui.profitScanWarn.hint = unscanned, "Open that profession window once so Altoholic records it."
     ui.profitScanWarn:SetShown(#unscanned > 0)
 
-    local rows = self:GetProfitAdvice()
+    local all = self:GetProfitAdvice()
+    local selected = self.db.profitGroup or "cooking"
+    local counts, rows = {}, {}
+    for _, advice in ipairs(all) do
+        counts[advice.group] = (counts[advice.group] or 0) + 1
+        if advice.group == selected then rows[#rows + 1] = advice end
+    end
+    for _, button in ipairs(ui.profitGroups) do
+        button:SetWidth((ui.profitContent:GetWidth() - 8) / 3)
+        button:SetText(button.title .. " (" .. (counts[button.key] or 0) .. ")")
+        if button.key == selected then button:LockHighlight() else button:UnlockHighlight() end
+    end
+
     local me = BB.MyCharName()
     local top = 0
     for i, advice in ipairs(rows) do
@@ -848,6 +887,10 @@ function BB:UpdateProfitPage()
             end
             input, amount = step.details.output, nil
             step = step.nextStep
+        end
+        if advice.mailName then -- a material for an alt's trade
+            crafters[1] = advice.mailName
+            row.mailTo = { name = advice.mailName, itemID = advice.itemID, count = advice.count }
         end
         if row.mailTo and not row.mailTo.count then
             local GetCount = (C_Item and C_Item.GetItemCount) or GetItemCount
@@ -900,7 +943,8 @@ function BB:UpdateProfitPage()
             row.countText:SetText("|cFF40FF40+" .. Money(advice.gain) .. "|r")
         else
             row.detailText:SetText(advice.note or "Sell as is: nothing you can make earns more")
-            row.countText:SetText("|cFFA0A0A0Sell raw|r")
+            local now = advice.mat and (" " .. Money((advice.rawEach or 0) * advice.count)) or " raw"
+            row.countText:SetText("|cFFA0A0A0Sell" .. now .. "|r")
         end
 
         local bank = advice.bank
@@ -951,10 +995,10 @@ function BB:UpdateProfitPage()
         row:SetHeight(height)
         top = top + height
     end
-    ui.profitEmpty:SetText("No fish or pearls in your bags.")
+    ui.profitEmpty:SetText(#all == 0 and "No fish or pearls in your bags." or "Nothing in your bags for this list.")
     ui.profitEmpty:SetShown(#rows == 0)
     ui.profitContent:SetHeight(math.max(top, PROFIT_ROW_HEIGHT))
-    self:UpdateKnifeButton(rows)
+    self:UpdateKnifeButton(all)
 end
 
 ---------------------------------------------------------------------------
